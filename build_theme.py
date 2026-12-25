@@ -63,18 +63,33 @@ def draw_collections_icon(draw, centre_x, centre_y, radius, colour, tile_colour)
     draw.polygon(points, fill=colour)
 
 
-def draw_history_icon(draw, centre_x, centre_y, radius, colour, tile_colour):        # clock with rewind arc
-    stroke = max(2, int(radius * 0.13))
+def draw_arc_arrow(draw, centre_x, centre_y, radius, start_angle, end_angle, stroke, colour, clockwise):
+    """An open circle with an arrowhead following the curve.
+
+    The arc runs clockwise on screen from start_angle to end_angle (degrees, 0 = right,
+    90 = down, as Pillow measures them). With clockwise=True the head sits at end_angle
+    pointing clockwise; otherwise it sits at start_angle pointing counter-clockwise.
+    """
     draw.arc([centre_x - radius, centre_y - radius, centre_x + radius, centre_y + radius],
-             start=-40, end=250, fill=colour, width=stroke)
-    # arrow head where the arc starts (about 250 degrees)
-    arrow_angle = math.radians(250)
-    arrow_x = centre_x + radius * math.cos(arrow_angle)
-    arrow_y = centre_y + radius * math.sin(arrow_angle)
-    arrow_size = radius * 0.36
-    draw.polygon([(arrow_x - arrow_size, arrow_y - arrow_size * 0.2),
-                  (arrow_x + arrow_size * 0.5, arrow_y - arrow_size * 0.9),
-                  (arrow_x + arrow_size * 0.4, arrow_y + arrow_size * 0.5)], fill=colour)
+             start=start_angle, end=end_angle, fill=colour, width=stroke)
+    head_angle = math.radians(end_angle if clockwise else start_angle)
+    line_radius = radius - stroke / 2                  # Pillow draws the arc's width inward
+    base_x = centre_x + line_radius * math.cos(head_angle)
+    base_y = centre_y + line_radius * math.sin(head_angle)
+    direction = 1 if clockwise else -1                 # along the curve, on screen
+    tangent_x, tangent_y = -math.sin(head_angle) * direction, math.cos(head_angle) * direction
+    outward_x, outward_y = math.cos(head_angle), math.sin(head_angle)
+    head_length, head_half_width = stroke * 2.3, stroke * 1.9
+    draw.polygon([(base_x + tangent_x * head_length, base_y + tangent_y * head_length),          # tip
+                  (base_x + outward_x * head_half_width, base_y + outward_y * head_half_width),
+                  (base_x - outward_x * head_half_width, base_y - outward_y * head_half_width)],
+                 fill=colour)
+
+
+def draw_history_icon(draw, centre_x, centre_y, radius, colour, tile_colour):        # clock with rewind arrow
+    stroke = max(2, int(radius * 0.13))
+    # counter-clockwise arrow: turning back in time
+    draw_arc_arrow(draw, centre_x, centre_y, radius, -40, 250, stroke, colour, clockwise=False)
     draw.line([(centre_x, centre_y), (centre_x, centre_y - radius * 0.55)], fill=colour, width=stroke)   # minute hand
     draw.line([(centre_x, centre_y), (centre_x + radius * 0.42, centre_y + radius * 0.25)],
               fill=colour, width=stroke)                                                              # hour hand
@@ -115,18 +130,9 @@ def draw_settings_icon(draw, centre_x, centre_y, radius, colour, tile_colour):  
     draw.ellipse([centre_x - hole, centre_y - hole, centre_x + hole, centre_y + hole], fill=tile_colour)
 
 
-def draw_restart_icon(draw, centre_x, centre_y, radius, colour, tile_colour):        # circular arrow
+def draw_restart_icon(draw, centre_x, centre_y, radius, colour, tile_colour):        # clockwise circular arrow
     stroke = max(2, int(radius * 0.14))
-    arc_radius = radius * 0.9
-    draw.arc([centre_x - arc_radius, centre_y - arc_radius, centre_x + arc_radius, centre_y + arc_radius],
-             start=-60, end=230, fill=colour, width=stroke)
-    arrow_angle = math.radians(-60)
-    arrow_x = centre_x + radius * 0.9 * math.cos(arrow_angle)
-    arrow_y = centre_y + radius * 0.9 * math.sin(arrow_angle)
-    arrow_size = radius * 0.38
-    draw.polygon([(arrow_x - arrow_size * 0.9, arrow_y - arrow_size * 0.3),
-                  (arrow_x + arrow_size * 0.5, arrow_y - arrow_size * 0.6),
-                  (arrow_x + arrow_size * 0.1, arrow_y + arrow_size * 0.8)], fill=colour)
+    draw_arc_arrow(draw, centre_x, centre_y, radius * 0.9, -60, 230, stroke, colour, clockwise=True)
 
 
 def draw_shutdown_icon(draw, centre_x, centre_y, radius, colour, tile_colour):       # power symbol
