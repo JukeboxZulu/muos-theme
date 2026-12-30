@@ -7,6 +7,7 @@ A grid-first theme for MustardOS (muOS) on 640×480 handhelds such as the Anbern
 - **Apps:** a 4×3 grid with line-art icons for the bundled apps plus Scrappy and Artie.
 - **Accent colours:** Amber (default), Tangerine, Rose, Lavender, Sky, Teal, Mint and Lime, selectable under *Customisation → Alternative Theme*.
 - **RG35XXSP Gray:** a light colourway matching the gray RG35XXSP (body `#D3CBC5`, buttons `#843B60`, D-pad `#414141`), in the same menu.
+- **RG35XXSP Gray Dark:** the same colours with the D-pad grey as the background and body-coloured cards.
 
 ## Install
 

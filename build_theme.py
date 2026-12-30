@@ -544,6 +544,14 @@ SP_NAME = "RG35XXSP Gray"
 SP_MENU_COLOURS = {"background": SP_BODY, "tile": SP_DPAD,
                    "content": SP_BODY, "focused_content": SP_BODY}
 
+# Dark mode of the same colourway: D-pad grey background with body-coloured cards.
+SP_DARK_NAME = "RG35XXSP Gray Dark"
+SP_PLUM_LIGHT = "D98AB3"     # derived: plum light enough to read on the D-pad grey
+SP_DARK_MUTED = "A39C96"     # derived: muted text / disabled items on the D-pad grey
+SP_TRACK = "B3AAA3"          # derived: empty part of the progress bar
+SP_DARK_MENU_COLOURS = {"background": SP_DPAD, "tile": SP_BODY,
+                        "content": SP_DPAD, "focused_content": SP_BODY}
+
 
 def sp_gray_scheme(scheme):
     """Copy of a scheme in the RG35XXSP gray palette. Cards, pop-ups and highlights are dark
@@ -575,6 +583,58 @@ def sp_gray_scheme(scheme):
     # the focused list row is a plum bar with a D-pad grey edge
     if "LIST_FOCUS_BACKGROUND" in recoloured.get("list", {}):
         recoloured["list"].update({"LIST_FOCUS_BACKGROUND": SP_PLUM, "LIST_FOCUS_INDICATOR": SP_DPAD})
+    return recoloured
+
+
+def sp_gray_dark_scheme(scheme):
+    """Copy of a scheme in the dark RG35XXSP palette: light cards and pop-ups on a dark
+    background, with light content on the plum highlights."""
+    colour_map = {BACKGROUND.upper(): SP_DPAD, BUTTON.upper(): SP_BODY, TEXT.upper(): SP_BODY,
+                  "EEEEEE": SP_BODY, ACCENT.upper(): SP_PLUM, BRIGHT_BORDER: SP_PLUM_LIGHT,
+                  MUTED_TEXT.upper(): SP_DARK_MUTED}
+    recoloured = copy.deepcopy(scheme)
+    for settings in recoloured.values():
+        for key, value in settings.items():
+            if isinstance(value, str):
+                settings[key] = colour_map.get(value.upper(), value)
+
+    def override(section, colour, *keys):
+        for key in keys:
+            if key in recoloured.get(section, {}):
+                recoloured[section][key] = colour
+
+    # on the light cards and pop-ups
+    override("help", SP_DPAD, "HELP_CONTENT", "HELP_TITLE")
+    override("dialogue", SP_DPAD, "DIALOGUE_CONTENT", "DIALOGUE_TITLE")
+    override("keyboard", SP_DPAD, "OSK_TEXT")
+    override("notification", SP_DPAD, "MSG_TEXT")
+    override("notification", "2E7D46", "MSG_LEVEL_SUCCESS")     # darker status colours
+    override("notification", "8A5A00", "MSG_LEVEL_WARNING")
+    override("notification", "B3261E", "MSG_LEVEL_ERROR")
+    override("roll", SP_DPAD, "ROLL_TEXT")
+    override("counter", SP_DPAD, "COUNTER_TEXT")
+    override("bar", SP_DPAD, "BAR_ICON")
+    override("bar", SP_TRACK, "BAR_PROGRESS_BACKGROUND")
+    override("grid", SP_DPAD, "CELL_DEFAULT_TEXT", "CELL_DEFAULT_IMAGE_RECOLOUR")
+
+    # on the plum highlights
+    override("list", SP_BODY, "LIST_FOCUS_TEXT", "LIST_FOCUS_GLYPH_RECOLOUR")
+    override("dialogue", SP_BODY, "DIALOGUE_OPTION")
+    override("keyboard", SP_BODY, "OSK_TEXT_FOCUS")
+    override("roll", SP_BODY, "ROLL_SELECT_TEXT")
+    override("grid", SP_BODY, "CELL_FOCUS_TEXT", "CELL_FOCUS_IMAGE_RECOLOUR")
+    override("list", SP_PLUM, "LIST_FOCUS_BACKGROUND")
+    override("list", SP_PLUM_LIGHT, "LIST_FOCUS_INDICATOR")
+
+    # accent details that sit directly on the dark background
+    override("navigation", SP_PLUM_LIGHT, *(f"NAV_{button}_GLYPH" for button in NAV_BUTTONS))
+    override("battery", SP_PLUM_LIGHT, "BATTERY_ACTIVE")
+    override("network", SP_PLUM_LIGHT, "NETWORK_ACTIVE")
+    override("bluetooth", SP_PLUM_LIGHT, "BLUETOOTH_ACTIVE")
+    override("charging", SP_PLUM_LIGHT, "CHARGER_TEXT")
+    override("grid", SP_PLUM_LIGHT, "CELL_FOCUS_BORDER")
+    if recoloured.get("grid", {}).get("CURRENT_ITEM_LABEL_TEXT") == SP_PLUM:
+        recoloured["grid"]["CURRENT_ITEM_LABEL_TEXT"] = SP_PLUM_LIGHT
     return recoloured
 
 
@@ -617,6 +677,7 @@ def build_alternatives():
         for name, accent in ACCENTS.items()
     }
     alternatives[SP_NAME] = (sp_gray_scheme, SP_BODY, SP_PLUM, SP_MENU_COLOURS)
+    alternatives[SP_DARK_NAME] = (sp_gray_dark_scheme, SP_DPAD, SP_PLUM, SP_DARK_MENU_COLOURS)
 
     for index, (name, (restyle, background, accent, menu_colours)) in enumerate(alternatives.items()):
         timestamp = (2020, 1, 1, 0, index + 1, 0)    # distinct per alternative, never the build time
