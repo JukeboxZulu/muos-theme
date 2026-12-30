@@ -6,6 +6,7 @@ A grid-first theme for MustardOS (muOS) on 640×480 handhelds such as the Anbern
 - **Games, collections and history:** a 3×2 grid of square box art cards. The selected game's title is shown in the header.
 - **Apps:** a 4×3 grid with line-art icons for the bundled apps plus Scrappy and Artie.
 - **Accent colours:** Amber (default), Tangerine, Rose, Lavender, Sky, Teal, Mint and Lime, selectable under *Customisation → Alternative Theme*.
+- **RG35XXSP Gray:** a light colourway matching the gray RG35XXSP (body `#D3CBC5`, buttons `#843B60`, D-pad `#414141`), in the same menu.
 
 ## Install
 
@@ -26,7 +27,7 @@ CI builds the package on every push and pull request. Pushing a tag such as `v1.
 
 | Path | What it is |
 |---|---|
-| `build_theme.py` | Palette, scheme settings, main-menu tiles, accent alternatives and packaging |
+| `build_theme.py` | Palette, scheme settings, main-menu tiles, alternatives and packaging |
 | `app_icons.py` | Drawn app icons (file name = the app's `# ICON:` value) |
 | `assets/catalogue/` | Console/folder artwork, collection art and extra app icons copied into the theme |
 | `assets/image/` | Full-screen images copied into `640x480/image/`: `shutdown.png`, `reboot.png`, `bootlogo.png`, `charge.png`, `load.png` (optionally in a language subfolder such as `English/`). Each is centred over the theme background colour. |

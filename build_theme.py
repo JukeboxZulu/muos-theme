@@ -179,10 +179,12 @@ MENU_TILE_RECTS = (row_tile_rects(3, TOP_ROW_TOP, TOP_ROW_BOTTOM)
                    + row_tile_rects(5, BOTTOM_ROW_TOP, BOTTOM_ROW_BOTTOM))
 
 
-def render_main_menu(focused_item, accent=None):
+def render_main_menu(focused_item, accent=None, colours=None):
     """The whole main menu as one image, with focused_item highlighted in the accent colour."""
     accent = accent or ACCENT
-    image = Image.new("RGBA", (SCREEN_WIDTH * SUPERSAMPLE, SCREEN_HEIGHT * SUPERSAMPLE), rgba(BACKGROUND))
+    colours = colours or {"background": BACKGROUND, "tile": BUTTON,
+                          "content": TEXT, "focused_content": BACKGROUND}
+    image = Image.new("RGBA", (SCREEN_WIDTH * SUPERSAMPLE, SCREEN_HEIGHT * SUPERSAMPLE), rgba(colours["background"]))
     draw = ImageDraw.Draw(image)
     large_font = ImageFont.truetype(BOLD_FONT_PATH, 22 * SUPERSAMPLE)
     small_font = ImageFont.truetype(MEDIUM_FONT_PATH, 13 * SUPERSAMPLE)
@@ -190,8 +192,8 @@ def render_main_menu(focused_item, accent=None):
         left, top = left * SUPERSAMPLE, top * SUPERSAMPLE
         right, bottom = right * SUPERSAMPLE, bottom * SUPERSAMPLE
         is_focused = item_name == focused_item
-        tile_colour = rgba(accent) if is_focused else rgba(BUTTON)
-        content_colour = rgba(BACKGROUND) if is_focused else rgba(TEXT)
+        tile_colour = rgba(accent) if is_focused else rgba(colours["tile"])
+        content_colour = rgba(colours["focused_content"] if is_focused else colours["content"])
         corner_radius = 14 * SUPERSAMPLE
         draw.rounded_rectangle([left, top, right, bottom], radius=corner_radius, fill=tile_colour)
         centre_x = (left + right) / 2
@@ -531,6 +533,51 @@ def recolour(scheme, accent):
     return recoloured
 
 
+# ---------------------------------------------------------------- device colourways
+# Full palettes (not just an accent), also listed under Customisation > Alternative Theme.
+# RG35XXSP gray: light body as the background, D-pad grey for cards and text,
+# face-button plum as the accent.
+SP_BODY, SP_PLUM, SP_DPAD = "D3CBC5", "843B60", "414141"
+SP_PLUM_BRIGHT = "A54A78"    # derived: focused game card border
+SP_MUTED = "8F8680"          # derived: muted text / disabled items on the body colour
+SP_NAME = "RG35XXSP Gray"
+SP_MENU_COLOURS = {"background": SP_BODY, "tile": SP_DPAD,
+                   "content": SP_BODY, "focused_content": SP_BODY}
+
+
+def sp_gray_scheme(scheme):
+    """Copy of a scheme in the RG35XXSP gray palette. Cards, pop-ups and highlights are dark
+    on a light background, so whatever sits on them is switched to the light body colour."""
+    colour_map = {BACKGROUND.upper(): SP_BODY, BUTTON.upper(): SP_DPAD, TEXT.upper(): SP_DPAD,
+                  "EEEEEE": SP_DPAD, ACCENT.upper(): SP_PLUM, BRIGHT_BORDER: SP_PLUM_BRIGHT,
+                  MUTED_TEXT.upper(): SP_MUTED}
+    recoloured = copy.deepcopy(scheme)
+    for settings in recoloured.values():
+        for key, value in settings.items():
+            if isinstance(value, str):
+                settings[key] = colour_map.get(value.upper(), value)
+
+    on_dark_surfaces = {
+        "help": ("HELP_CONTENT", "HELP_TITLE"),
+        "dialogue": ("DIALOGUE_CONTENT", "DIALOGUE_TITLE"),
+        "keyboard": ("OSK_TEXT",),
+        "notification": ("MSG_TEXT",),
+        "roll": ("ROLL_TEXT",),
+        "counter": ("COUNTER_TEXT",),
+        "bar": ("BAR_ICON",),
+        "grid": ("CELL_DEFAULT_TEXT", "CELL_DEFAULT_IMAGE_RECOLOUR"),
+        "list": ("LIST_FOCUS_TEXT", "LIST_FOCUS_GLYPH_RECOLOUR"),
+    }
+    for section, keys in on_dark_surfaces.items():
+        for key in keys:
+            if key in recoloured.get(section, {}):
+                recoloured[section][key] = SP_BODY
+    # the focused list row is a plum bar with a D-pad grey edge
+    if "LIST_FOCUS_BACKGROUND" in recoloured.get("list", {}):
+        recoloured["list"].update({"LIST_FOCUS_BACKGROUND": SP_PLUM, "LIST_FOCUS_INDICATOR": SP_DPAD})
+    return recoloured
+
+
 # Where each scheme lives inside the theme.
 SCHEME_FILES = {
     "scheme/global.ini": GLOBAL_SCHEME,
@@ -543,33 +590,49 @@ SCHEME_FILES = {
 }
 
 
-def build_accent_alternatives():
-    """alternate/<Name>.muxalt holds every accent-dependent file. Choosing an alternative
-    extracts it over the theme (MustardOS 2606.0 behaviour), replacing the schemes and the
-    main-menu tiles; Amber's archive puts the original files back.
+def png_bytes(image):
+    buffer = io.BytesIO()
+    image.convert("RGB").save(buffer, "PNG", optimize=True)
+    return buffer.getvalue()
+
+
+def wallpaper(colour):
+    return Image.new("RGB", (SCREEN_WIDTH, SCREEN_HEIGHT), rgba(colour)[:3])
+
+
+def build_alternatives():
+    """alternate/<Name>.muxalt holds every colour-dependent file. Choosing an alternative
+    extracts it over the theme (MustardOS 2606.0 behaviour), replacing the schemes, the
+    main-menu tiles and the wallpaper; Amber's archive puts the original files back.
 
     Newer MustardOS builds cache parsed scheme files and only re-read one when its
     modification time changes. Extraction gives each file the timestamp stored in the
-    archive, so every accent gets its own fixed timestamp; otherwise files built in the
+    archive, so every alternative gets its own fixed timestamp; otherwise files built in the
     same few seconds look unchanged and the old colours stay in use."""
     alternate_dir = os.path.join(THEME_DIR, "alternate")
     os.makedirs(alternate_dir)
-    for accent_index, (accent_name, accent) in enumerate(ACCENTS.items()):
-        timestamp = (2020, 1, 1, 0, accent_index + 1, 0)    # distinct per accent, never the build time
+    # name -> (scheme recolouring, background, accent, main menu colours)
+    alternatives = {
+        name: (lambda scheme, accent=accent: recolour(scheme, accent), BACKGROUND, accent, None)
+        for name, accent in ACCENTS.items()
+    }
+    alternatives[SP_NAME] = (sp_gray_scheme, SP_BODY, SP_PLUM, SP_MENU_COLOURS)
+
+    for index, (name, (restyle, background, accent, menu_colours)) in enumerate(alternatives.items()):
+        timestamp = (2020, 1, 1, 0, index + 1, 0)    # distinct per alternative, never the build time
 
         def add_file(archive, archive_path, data):
             entry = zipfile.ZipInfo(archive_path, date_time=timestamp)
             entry.compress_type = zipfile.ZIP_DEFLATED
             archive.writestr(entry, data)
 
-        archive_path = os.path.join(alternate_dir, f"{accent_name}.muxalt")
-        with zipfile.ZipFile(archive_path, "w", zipfile.ZIP_DEFLATED) as archive:
+        with zipfile.ZipFile(os.path.join(alternate_dir, f"{name}.muxalt"), "w") as archive:
             for scheme_path, scheme in SCHEME_FILES.items():
-                add_file(archive, scheme_path, to_ini(recolour(scheme, accent)))
+                add_file(archive, scheme_path, to_ini(restyle(scheme)))
             for item_name, *_ in MENU_ITEMS:
-                image_bytes = io.BytesIO()
-                render_main_menu(item_name, accent).convert("RGB").save(image_bytes, "PNG", optimize=True)
-                add_file(archive, f"640x480/image/static/muxlaunch/{item_name}.png", image_bytes.getvalue())
+                add_file(archive, f"640x480/image/static/muxlaunch/{item_name}.png",
+                         png_bytes(render_main_menu(item_name, accent, menu_colours)))
+            add_file(archive, "640x480/image/wall/default.png", png_bytes(wallpaper(background)))
 
 
 # ---------------------------------------------------------------- build
@@ -635,8 +698,7 @@ def build():
         render_main_menu(item_name).convert("RGB").save(
             os.path.join(main_menu_image_dir, f"{item_name}.png"), optimize=True)
 
-    Image.new("RGB", (SCREEN_WIDTH, SCREEN_HEIGHT), rgba(BACKGROUND)[:3]).save(
-        os.path.join(wallpaper_dir, "default.png"))
+    wallpaper(BACKGROUND).save(os.path.join(wallpaper_dir, "default.png"))
 
     preview = Image.open(os.path.join(main_menu_image_dir, "explore.png"))
     preview.resize((288, 216), Image.LANCZOS).save(os.path.join(resolution_dir, "preview.png"))
@@ -647,7 +709,7 @@ def build():
 
     shutil.copy(MEDIUM_FONT_PATH, os.path.join(THEME_DIR, "font", "default.ttf"))
     shutil.copy(os.path.join(FONT_DIR, "OFL.txt"), os.path.join(THEME_DIR, "font-license.txt"))
-    build_accent_alternatives()
+    build_alternatives()
     with open(os.path.join(THEME_DIR, "name.txt"), "w") as name_file:
         name_file.write("Ember\n")
     with open(os.path.join(THEME_DIR, "version.txt"), "w") as version_file:
